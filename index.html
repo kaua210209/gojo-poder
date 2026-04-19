@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>naruto</title>
+  <title>Gojo - Vazio Roxo (Acima dos Dedos)</title>
   
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
@@ -20,17 +20,21 @@
     .darkness {
       position: absolute; top: 0; left: 0;
       width: 100vw; height: 100vh;
-      background: rgba(10, 5, 0, 0.3);
+      background: rgba(10, 5, 0, 0.4); 
       mix-blend-mode: multiply; pointer-events: none; z-index: 5;
     }
     .fx {
       position: absolute; height: auto; top: 0; left: 0;
       transform: translate(-50%, -50%);
       pointer-events: none; display: none;
-      mix-blend-mode: screen; z-index: 20;
+      mix-blend-mode: screen; 
+      z-index: 20;
     }
-    #n { width: 1600px; }
-    #s { width: 2400px; }
+    
+    /* Tamanhos menores para os poderes */
+    #azul { width: 200px; }
+    #vermelho { width: 200px; }
+    #roxo { width: 300px; } 
   </style>
 </head>
 <body>
@@ -39,107 +43,99 @@
   <canvas id="out"></canvas>
   <div class="darkness"></div>
 
-  <video id="n" class="fx" src="assets/naruto.mp4" muted autoplay loop playsinline></video>
-  <video id="s" class="fx" src="assets/sasuke.mp4" muted autoplay loop playsinline></video>
+  <img id="azul" class="fx" src="assets/azul.png" />
+  <img id="vermelho" class="fx" src="assets/vermelho.png" />
+  <img id="roxo" class="fx" src="assets/roxo.png" />
 
   <script>
     const vElement = document.getElementById('v_src');
     const cElement = document.getElementById('out');
     const ctx = cElement.getContext('2d');
-    const n = document.getElementById('n');
-    const s = document.getElementById('s');
+    
+    const vAzul = document.getElementById('azul');
+    const vVermelho = document.getElementById('vermelho');
+    const vRoxo = document.getElementById('roxo');
 
-    let pwr = [0, 0]; 
-    let wasOpen = [false, false];
-
-    function checkOpen(pts) {
-        let count = 0;
-        const wrist = pts[0];
-        const tips = [8, 12, 16, 20];
-        const pips = [6, 10, 14, 18];
-        for (let i = 0; i < tips.length; i++) {
-            const tip = pts[tips[i]];
-            const pip = pts[pips[i]];
-            if (Math.hypot(tip.x - wrist.x, tip.y - wrist.y) > Math.hypot(pip.x - wrist.x, pip.y - wrist.y)) count++;
+    function checkSign(pts) {
+        const wrist = pts[0]; 
+        function isExtended(tipIdx, pipIdx) {
+            return Math.hypot(pts[tipIdx].x - wrist.x, pts[tipIdx].y - wrist.y) > 
+                   Math.hypot(pts[pipIdx].x - wrist.x, pts[pipIdx].y - wrist.y);
         }
-        return count >= 3;
+        return isExtended(8, 6) && isExtended(12, 10) && !isExtended(16, 14) && !isExtended(20, 18);
     }
 
     function onResults(res) {
         cElement.width = vElement.videoWidth;
         cElement.height = vElement.videoHeight;
-        ctx.save();
         ctx.clearRect(0, 0, cElement.width, cElement.height);
 
-        let fL = false;
-        let fR = false;
+        vAzul.style.display = 'none';
+        vVermelho.style.display = 'none';
+        vRoxo.style.display = 'none';
 
-        n.style.display = 'none';
-        s.style.display = 'none';
+        let maoEsquerda = null;
+        let maoDireita = null;
 
         if (res.multiHandLandmarks && res.multiHandedness) {
             res.multiHandLandmarks.forEach((pts, i) => {
-                const label = res.multiHandedness[i].label;
-                const isR = label === 'Right';
-                const idx = isR ? 1 : 0;
-
-                // --- BRIGHT BLUE SKELETON ---
-                ctx.save();
-                ctx.shadowBlur = 10;
-                ctx.shadowColor = '#00fbff';
-                drawConnectors(ctx, pts, HAND_CONNECTIONS, {color: '#00d4ff', lineWidth: 3});
-                drawLandmarks(ctx, pts, {color: '#ffffff', lineWidth: 1, radius: 2});
-                ctx.restore();
-
-                const open = checkOpen(pts);
-                pwr[idx] += open ? 0.05 : -0.15;
-                pwr[idx] = Math.max(0, Math.min(1, pwr[idx]));
-
-                if (open && !wasOpen[idx]) {
-                    const vid = isR ? s : n;
-                    vid.currentTime = 0;
-                    vid.play();
-                }
-                wasOpen[idx] = open;
-
-                const wrist = pts[0];
-                const knk = pts[9];
-
-                if (pwr[idx] > 0.01) {
-                    if (isR) { 
-                        fR = true;
-                        const tx = (wrist.x + knk.x) / 2;
-                        const ty = (wrist.y + knk.y) / 2;
-                        s.style.left = `${(1 - tx) * window.innerWidth}px`;
-                        s.style.top = `${ty * window.innerHeight}px`;
-                        s.style.display = 'block';
-                        s.style.opacity = pwr[idx]; 
-                    } else { 
-                        fL = true;
-                        const dx = knk.x - wrist.x;
-                        const dy = knk.y - wrist.y;
-                        const tx = knk.x + (dx * 0.8);
-                        const ty = knk.y + (dy * 0.8);
-                        n.style.left = `${(1 - tx) * window.innerWidth}px`;
-                        n.style.top = `${(ty * window.innerHeight) - 120}px`;
-                        n.style.display = 'block';
-                        n.style.opacity = pwr[idx]; 
-                    }
+                const isR = res.multiHandedness[i].label === 'Right';
+                if (checkSign(pts)) {
+                    if (isR) maoDireita = pts;
+                    else maoEsquerda = pts;
                 }
             });
-        }
 
-        if (!fL) {
-            pwr[0] = Math.max(0, pwr[0] - 0.15);
-            if (pwr[0] > 0.01) { n.style.display = 'block'; n.style.opacity = pwr[0]; }
-            wasOpen[0] = false;
+            if (maoEsquerda && maoDireita) {
+                // Descobre onde estão as pontas dos dedos de cada mão
+                const pontaEsqX = (maoEsquerda[8].x + maoEsquerda[12].x) / 2;
+                const pontaEsqY = (maoEsquerda[8].y + maoEsquerda[12].y) / 2;
+                const pontaDirX = (maoDireita[8].x + maoDireita[12].x) / 2;
+                const pontaDirY = (maoDireita[8].y + maoDireita[12].y) / 2;
+
+                // Calcula a distância entre as PONTAS DOS DEDOS (e não mais o pulso/mão)
+                const dist = Math.hypot(pontaEsqX - pontaDirX, pontaEsqY - pontaDirY);
+
+                if (dist < 0.15) { 
+                    // O roxo aparece bem no meio dos dedos das duas mãos
+                    const tx = (pontaEsqX + pontaDirX) / 2;
+                    const ty = (pontaEsqY + pontaDirY) / 2;
+                    
+                    vRoxo.style.left = `${(1 - tx) * window.innerWidth}px`;
+                    vRoxo.style.top = `${ty * window.innerHeight}px`;
+                    vRoxo.style.display = 'block';
+                } else {
+                    mostrarPoder(vAzul, maoEsquerda);
+                    mostrarPoder(vVermelho, maoDireita);
+                }
+            } 
+            else if (maoEsquerda) {
+                mostrarPoder(vAzul, maoEsquerda);
+            } 
+            else if (maoDireita) {
+                mostrarPoder(vVermelho, maoDireita);
+            }
         }
-        if (!fR) {
-            pwr[1] = Math.max(0, pwr[1] - 0.15);
-            if (pwr[1] > 0.01) { s.style.display = 'block'; s.style.opacity = pwr[1]; }
-            wasOpen[1] = false;
-        }
-        ctx.restore();
+    }
+
+    // Função NOVA para posicionar o poder FLUTUANDO ACIMA dos dedos
+    function mostrarPoder(elemento, pts) {
+        // Ponto médio exato entre a ponta do indicador (8) e do dedo médio (12)
+        const pontaX = (pts[8].x + pts[12].x) / 2;
+        const pontaY = (pts[8].y + pts[12].y) / 2;
+
+        // Pega a direção que a mão está apontando (baseado na junta 9 até as pontas)
+        const dirX = pontaX - pts[9].x;
+        const dirY = pontaY - pts[9].y;
+
+        // Empurra a imagem para frente seguindo essa direção (0.8 é a força do "empurrão")
+        // Se quiser mais alto, aumente o 0.8 para 1.5. Se quiser mais baixo, diminua para 0.4.
+        const tx = pontaX + (dirX * 0.8);
+        const ty = pontaY + (dirY * 0.8);
+        
+        elemento.style.left = `${(1 - tx) * window.innerWidth}px`;
+        elemento.style.top = `${ty * window.innerHeight}px`;
+        elemento.style.display = 'block';
     }
 
     const h = new Hands({
